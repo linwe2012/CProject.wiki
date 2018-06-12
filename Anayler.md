@@ -65,6 +65,7 @@ non recursive version:
     T(n)=cn(2log(n)+2\epsilon-3)+c(2log(n)+2\epsilon+1)+\frac{5c}{6n}+O(\frac{1}{n^2})
     $$
     从而 T(n) = O(nlogn)
+GitHub居然不支持Latex......
 
     
 
