@@ -65,7 +65,6 @@ non recursive version:
     T(n)=cn(2log(n)+2\epsilon-3)+c(2log(n)+2\epsilon+1)+\frac{5c}{6n}+O(\frac{1}{n^2})
     $$
     从而 T(n) = O(nlogn)
-GitHub居然不支持Latex......
 
     
 
@@ -74,6 +73,8 @@ GitHub居然不支持Latex......
 Analyzer 是一个很方便使用的代码性能分析工具
 
 使用 OpenGL 绘制时间与数据量的函数图像
+
+这是一个跨平台的分析工具，在非Windows系统下编译会关闭内存检测和最优函数的高亮显示等依赖Windows API的功能
 
 ## Usage
 
@@ -170,6 +171,8 @@ an.benchmark();
 
 2. 函数图像的顶点缓冲数组、索引缓冲数组、以及顶点、索引、顶点属性对象
 
+   类似的还有内存图像和文字的VAO,VBO以及相应顶点缓冲数组
+
    ```c++
    std::vector<Vertex>graph; //Vertex Buffer
    std::vector<GLuint>indices;
@@ -178,7 +181,30 @@ an.benchmark();
    GLuint VBO;   //Vertex Buffer Object
    ```
 
-3. 外部类
+3. 一些画图需要的参数
+
+   ```c++
+   GLfloat originx, originy;
+   GLfloat arrowSize;
+   ```
+
+   >  对应原点坐标和箭头的大小
+
+   ```c++
+   static Camera *camera;
+   Shader *shader;
+   ```
+
+   > 相应的摄像机类和着色器类
+
+   ```c++
+   const unsigned int SCR_WIDTH = 800;
+   const unsigned int SCR_HEIGHT = 600;
+   ```
+
+   > 屏幕的宽和高
+
+4. 外部类
 
    ```c++
    //https://learnopengl.com/code_viewer_gh.php?code=src/1.getting_started/7.4.camera_class/camera_class.cpp
@@ -219,9 +245,34 @@ void Analyzer<T>::plot_update()
 
 - 在调用`plot_new()`后的第一次调用将第一次的时间值作为所有点的值
 
+```c++
+template<class T>
+void Analyzer<T>::plot_new();
+```
 
+画图的准备函数
 
-class 一览
+- 创建窗口和输入窗口相关参数，包括`anti_aliasing`等设置
+- 通过`Shader`类读入GLSL代码，设置`camera`类
+- 为线、文字生成对应的VAO,VBO,EBO
+- 初始化画图相关的参数
+
+```c++
+template<class T>
+void Analyzer<T>::initText(int src_w, int scr_h);
+template<class T>
+void  Analyzer<T>::renderText(const char *text, glm::vec3 pos, GLfloat scale, glm::vec3 color);
+template<class T>
+void  Analyzer<T>::plot_name()；
+```
+
+负责初始化文本对应的参数，加载ASCII码集，获取它们对应的字符字形 
+
+`renderText`可以渲染一个单独的字符串
+
+`plot_name()`通过`for`循环实现渲染全部字符串
+
+# class 一览
 
 ```c++
 template<class T>
@@ -235,7 +286,7 @@ public:
 	void registerFunction(void(*fun)(T *a, int count), const char*s, glm::vec3 clr=glm::vec3(-1.0f, 0.0f, 0.0f));
 	void registerFunction(void(*fun)(T *a, T *b));
     //cancel registered function
-    //return 0:succeed   1:can't fnd
+    //return 0:succeed   1:can't find
 	int cancelFunction(const char*s);
     //register Data Callback
 	void registerDataDealer(void(*_datadealer)(int *arr, int n, bool sorted, const char *name, double time));
@@ -248,7 +299,7 @@ public:
     
 	//new plot prepare
 	void plot_new();
-    //plotter clean ip
+    //plotter clean up
 	void plot_cleanup();
     //update graph acoording to time
 	void plot_update();
@@ -256,6 +307,10 @@ public:
 	void plot_refresh();
     //refresh or update graph according to settings
 	void plot_request();
+    //plot memory
+    void plot_mem();
+    //plot the name of the function
+	void plot_name();
 
     //functions & their info container
 	std::vector<void(*)(T *a, int count)>fun1;
@@ -305,12 +360,26 @@ public:
     //lines pos
 	std::vector<Vertex>lines;
 	GLuint VAO_lines, VBO_lines;
+    //memory Graph
+    std::vector<Vertex> MemGraph;
+	std::vector<GLuint>Memindices;
+	GLuint VAOM, VBOM, EBOM;
 
 	//timers & callback to get memory info
 	static std::vector<FunctionInfo>funinfo;
 	static VOID CALLBACK getMemInfo(PVOID lpParam, BOOLEAN TimerOrWaitFired);
 	static HANDLE thisProcess;
 	double TimeCutOff;
+    
+    //text
+	Shader *textShader;
+	// FreeType
+	FT_Library ft;
+	FT_Face face;
+	GLuint textVAO, textVBO;
+	std::map<GLchar, Character> Characters;
+	void initText(int src_w, int scr_h);
+	void renderText(const char *text, glm::vec3 pos, GLfloat scale, glm::vec3 color);
 private:
     //generate aixs' vertices
 	int makeaxis();
@@ -329,3 +398,41 @@ private:
 };
 ```
 
+## 定义的结构
+
+```c++
+//characters
+struct Character {
+	GLuint TextureID;   // ID handle of the glyph texture
+	glm::ivec2 Size;    // Size of glyph
+	glm::ivec2 Bearing;  // Offset from baseline to left/top of glyph
+	GLuint Advance;    // Horizontal offset to advance to next glyph
+};
+//function information
+struct FunctionInfo
+{
+	DWORD iniMem;
+	DWORD maxMem;
+	double maxTime;
+};
+//the cost of function
+struct  FunctionCost
+{
+	//memory Usage
+	DWORD mem;
+};
+//Timer callback parameter
+struct TimerCallBackPara {
+	int k;
+	HANDLE process;
+};
+```
+
+# 依赖的库
+
+1. GLFW 3.2.1 `<GLFW\glfw3.h>`  http://www.glfw.org/
+2. GLAD  `<glad\glad.h>` https://github.com/Dav1dde/glad
+3. FreeType `<ft2build.h>` https://www.freetype.org/
+4. 最后感谢 https://learnopengl.com/ 教会了我如何使用OpenGL
+
+   
