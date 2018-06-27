@@ -1,3 +1,6 @@
+# First Attempt
+If you don't wanna read things below, then download [includes.zip](https://github.com/linwe2012/CProject/releases/download/untagged-1592f44093613e1a3e44/includes.zip) Decompress it to D:\
+If something goes wrong during, then you have to do steps as follows. If it still doesn't work, please open an issue.
 # GLFW Library
 GLFW can be obtained from their webpage's download page. GLFW already has pre-compiled binaries and header files for Visual Studio 2013/2015. If your are using VS2017, it is advisable to compile it yourself.
 Compiling the library from the source code guarantees that the resulting library is perfectly tailored for your CPU/OS. We will use CMake to generate the solution for VS2017.
